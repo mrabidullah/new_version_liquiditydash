@@ -2,7 +2,7 @@
 <body><div id="root"></div><script src="js/data.js"></script><script src="js/app.js"></script>
 <script>
 (function(){
-var D=App.D,esc=App.esc,tab='active',fStatus='all',fCo='all';
+var D=App.D,esc=App.esc,tab='active',fStatus='all',fCo=(App.qs('company')&&D.COMPANIES[App.qs('company')])?App.qs('company'):'all';
 var ST=App.TICKET_STATUS;
 function stamp(){var d=new Date();return 'Today · '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');}
 App.mount({page:'tickets',title:'Support',roles:['client','multi','admin'],render:function(ctx){

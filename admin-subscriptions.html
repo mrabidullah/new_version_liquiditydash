@@ -39,6 +39,7 @@ App.mount({page:'admin-subscriptions',title:'Subscriptions',roles:['admin'],rend
  });
  main.querySelectorAll('[data-edit]').forEach(function(b){b.addEventListener('click',function(){
   editId=b.dataset.edit;ov.querySelector('#sd-co').textContent=D.COMPANIES[editId].name;ov.querySelector('#sd-body').innerHTML=formHtml(editId);App.openModal('sub-drawer');});});
+ var pre=App.qs('edit'),pb=pre&&main.querySelector('[data-edit="'+pre.replace(/[^\w-]/g,'')+'"]');if(pb)pb.click();
  form.addEventListener('submit',function(e){e.preventDefault();
   var err=ov.querySelector('#sf-err');err.hidden=true;
   function bad(m){err.textContent=m;err.hidden=false;App.toast(m,'err');}

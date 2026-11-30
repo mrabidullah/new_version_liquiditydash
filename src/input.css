@@ -299,6 +299,8 @@ button:disabled{opacity:.4;cursor:not-allowed}
 /* Form feedback and scrollable modal for long forms. */
 .field-err{margin-top:.375rem;font-size:.8125rem;line-height:1.25;color:var(--bad)}
 .field-err[hidden]{display:none}
+/* Publish documents: these wrappers also carry a Tailwind display class (grid), which would otherwise win over the hidden attribute. */
+#pd-st[hidden],#pd-due-wrap[hidden]{display:none}
 .inp[aria-invalid=true]{border-color:var(--bad)}
 .modal-scroll{max-height:calc(100vh - 2rem);overflow-y:auto}
 details>summary{list-style-position:inside}
@@ -334,7 +336,27 @@ details>summary:focus-visible{outline:2px solid #F2B705;outline-offset:2px;borde
 .sk{border-radius:6px;background:linear-gradient(90deg,var(--hov) 25%,var(--line) 37%,var(--hov) 63%);background-size:400% 100%;animation:sk-pulse 1.4s ease infinite}
 @keyframes sk-pulse{0%{background-position:100% 50%}100%{background-position:0 50%}}
 @media(prefers-reduced-motion:reduce){.sk{animation:none}}
-.c-del{stroke:var(--ink);stroke-width:.6}
+/* No outline on Deltablock segments: a stroke would add height and overstate thin volumes. */
 .c-lbl{fill:var(--mut);font-size:11px;font-weight:600;letter-spacing:.02em}
 .pager{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.75rem;border-top:1px solid var(--line);padding:.75rem 1rem}
 .svc-row{display:grid;grid-template-columns:1fr auto;gap:.5rem;align-items:start;padding:.75rem;border:1px solid var(--line);border-radius:8px}
+
+/* ---- Market activity: hover/tap readout and print layout ---- */
+.mk-hi{fill:var(--ink);opacity:.09;pointer-events:none}
+#plot svg{cursor:crosshair}
+#plot svg:focus-visible{outline:2px solid #F2B705;outline-offset:2px}
+.mk-readout{margin-top:.75rem;min-height:4.5rem;padding:.75rem 1rem;border:1px solid var(--line);border-radius:8px;background:var(--hov)}
+.mk-readout dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr));gap:.5rem 1.5rem}
+.print-only{display:none}
+@media print{
+ html,body{height:auto!important;min-height:0!important}
+ #root{height:0!important;min-height:0!important;overflow:hidden!important}
+ .print-only{display:block}
+ .mk-printmeta{margin:0 0 .75rem;font-size:12px;color:#0A1220}
+ #chart-card{--surf:#fff;--ink:#0A1220;--mut:#4B5A73;--cap:#5F6B80;--line:#E8E6E0;--hov:#F4F3EF;--chart:#172B5E;--oth:#6F86B3;background:#fff;color:#0A1220;padding:12px}
+ #chart-card,#chart-card *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ #chart-card .seg,#chart-card [data-save],.mk-readout,.mk-hi{display:none!important}
+ #chart-card .overflow-x-auto{overflow:visible}
+ #chart-card #plot{min-width:0}
+ #chart-card #plot svg{max-width:100%;height:auto}
+}
