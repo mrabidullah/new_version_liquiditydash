@@ -4,27 +4,36 @@
 (function(){
  var D=App.D,esc=App.esc,t=App.qs('t'),box=document.getElementById('su');
  function msg(title,text,extra){box.innerHTML='<h1 class="text-2xl font-semibold tracking-tight">'+title+'</h1><p class="mb-6 mt-2 text-sm text-mut">'+text+'</p>'+(extra||'')+'<a href="login.html" class="mt-5 inline-block text-sm text-mut underline">Back to sign in</a>';}
- var links=App.links(),people=App.people(),link=links.filter(function(l){return l.token===t;})[0],inv=people.filter(function(p){return p.token===t&&p.type==='colleague';})[0];
- var sample=links.filter(function(l){return l.status==='unused';})[0];
- if(!t||(!link&&!inv)){msg('This sign-up link is not valid','Sign-up links are personal and sent by Deltablock. Check that you opened the full link from your email, or ask us for a new one.',(sample?'<div class="persona-note">Prototype: <a class="underline" href="signup.html?t='+esc(sample.token)+'">open a sample client sign-up link</a></div>':'')+'<p class="mt-4 text-sm text-mut">Not a client yet? <a class="underline" href="login.html#request">Request access</a>.</p>');return;}
- var who,email,cos,kind,owner,tenant,intro;
+ function cosHtml(cos){return cos.filter(function(i){return D.COMPANIES[i];}).map(function(i){var c=D.COMPANIES[i];return '<div class="check-row !cursor-default"><span class="grid h-5 w-5 place-items-center rounded-full bg-[var(--okb)] text-[var(--ok)]" aria-hidden="true">&#10003;</span><b>'+esc(c.name)+'</b><span class="ml-auto text-xs text-cap">'+esc(c.exch)+'</span></div>';}).join('');}
+ var link=App.links().filter(function(l){return l.token===t;})[0],inv=t&&!link?App.people().filter(function(p){return p.token===t;})[0]:null;
+ var sample=App.links().filter(function(l){return App.linkState(l)==='unused';})[0];
+ if(!t||(!link&&!inv)){msg('This sign-up link is not valid','Sign-up links are sent by Deltablock. Check that you opened the full link, or ask us for a new one.',(sample?'<div class="persona-note">Prototype: <a class="underline" href="signup.html?t='+esc(sample.token)+'">open a sample client sign-up link</a></div>':'')+'<p class="mt-4 text-sm text-mut">Not a client yet? <a class="underline" href="login.html#request">Request access</a>.</p>');return;}
+ var intro,cos=[],kind;
  if(link){
-  if(link.status==='used'){msg('This link was already used','An account was created with this link on '+esc(link.usedOn||'an earlier date')+'. Sign in instead, or ask Deltablock if you need another link.');return;}
-  if(link.status==='expired'||Date.parse(link.expires)<Date.parse(D.TODAY)){msg('This link has expired','Sign-up links are valid for a limited time. Ask Deltablock to send you a new one.','<a class="btn btn-p w-full" href="mailto:support@deltablock.example?subject=New%20sign-up%20link">Ask for a new link</a>');return;}
-  who=link.name;email=link.email;cos=link.companies;kind='client';owner=true;tenant=link.email;intro='Deltablock has set up your client account. Choose your name and password to get started.';
+  var st=App.linkState(link);
+  if(st==='used'){msg('This link was already used','An account was created with this link on '+esc(link.usedOn||'an earlier date')+'. Sign in instead, or ask Deltablock if you need access to another company.','<a class="btn btn-p w-full" href="login.html">Go to sign in</a>');return;}
+  if(st==='expired'){msg('This link has expired','Sign-up links are valid for a limited time or may have been revoked. Ask Deltablock to send you a new one.','<a class="btn btn-p w-full" href="mailto:support@deltablock.example?subject=New%20sign-up%20link">Ask for a new link</a>');return;}
+  cos=link.companies;kind='link';
+  if(!cos.filter(function(i){return D.COMPANIES[i];}).length){msg('This link cannot be used','The companies for this link no longer exist. Ask Deltablock for a new link.');return;}
+  intro='You have been given access to the companies below. Enter your own details to create your account.';
  } else {
-  if(inv.status!=='pending'){msg('This invitation was already used','Sign in with your invited email.');return;}
-  who=inv.name;email=inv.email;cos=inv.companies;kind='colleague';owner=false;tenant=inv.tenant;intro=esc(inv.invitedBy||'A colleague')+' invited you to join their team as a colleague. Choose your name and password to get started.';
+  if(inv.status!=='pending'){msg('This invitation was already used','Sign in with your invited email.','<a class="btn btn-p w-full" href="login.html">Go to sign in</a>');return;}
+  if(inv.type==='guest'){location.replace('guest-invite.html?t='+encodeURIComponent(t));return;}
+  kind='invite';cos=inv.companies;
+  intro=inv.type==='admin'?esc(inv.invitedBy||'An administrator')+' added you as a Deltablock administrator. Choose your name and password to finish setting up your account.':esc(inv.invitedBy||'A colleague')+' invited you to join their team as a colleague. Choose your name and password to get started.';
  }
- box.innerHTML='<h1 class="text-2xl font-semibold tracking-tight">Create your account</h1><p class="mb-6 mt-1 text-sm text-mut">'+intro+'</p><form id="f" class="space-y-4"><div><label class="lbl" for="nm">Your name</label><input id="nm" class="inp" value="'+esc(who)+'" autocomplete="name" required></div><div><label class="lbl" for="em">Email</label><input id="em" class="inp" type="email" value="'+esc(email)+'" readonly></div><div><div class="lbl">Company access <span class="font-normal text-cap">(set by Deltablock, cannot be changed)</span></div><div class="space-y-2">'+cos.map(function(i){var c=D.COMPANIES[i];return '<div class="check-row !cursor-default"><span class="grid h-5 w-5 place-items-center rounded-full bg-[var(--okb)] text-[var(--ok)]" aria-hidden="true">&#10003;</span><b>'+esc(c.name)+'</b><span class="ml-auto text-xs text-cap">'+esc(c.exch)+'</span></div>';}).join('')+'</div></div><div><label class="lbl" for="pw">Password</label><input id="pw" type="password" class="inp" placeholder="At least 12 characters" minlength="12" autocomplete="new-password" required></div><div><label class="lbl" for="pw2">Confirm password</label><input id="pw2" type="password" class="inp" minlength="12" autocomplete="new-password" required></div><p id="err" class="hidden text-sm" style="color:var(--bad)" role="alert">The two passwords do not match.</p><button class="btn btn-p w-full !py-2.5">Create account</button></form><a href="login.html" class="mt-5 inline-block text-sm text-mut">Back to sign in</a>';
- document.getElementById('f').addEventListener('submit',function(e){e.preventDefault();
-  if(document.getElementById('pw').value!==document.getElementById('pw2').value){document.getElementById('err').classList.remove('hidden');return;}
-  var name=document.getElementById('nm').value.trim(),pl=App.people(),p=pl.filter(function(x){return x.email.toLowerCase()===email.toLowerCase();})[0];
-  if(!p){p={id:'p'+Date.now(),email:email,type:kind,companies:cos.slice(),tenant:tenant,via:link?'Sign-up link':'Team invite'};pl.push(p);}
-  p.name=name;p.status='active';p.type=kind;p.companies=cos.slice();p.tenant=tenant;if(kind==='client')p.owner=true;delete p.token;App.savePeople(pl);
-  if(link){var ls=App.links();ls.forEach(function(l){if(l.token===link.token){l.status='used';l.usedOn=App.today();}});App.saveLinks(ls);}
-  var role=cos.length>1?'multi':'client';
-  App.setSession({role:role,name:name,email:email,companies:cos.slice(),owner:owner,tenant:tenant});
-  location.href=App.ROLES[role].home;});
+ var emailField=kind==='link'?'<div><label class="lbl" for="em">Email</label><input id="em" class="inp" type="email" autocomplete="email" required aria-describedby="err"></div>':'<div><label class="lbl" for="em">Email</label><input id="em" class="inp" type="email" value="'+esc(inv.email)+'" readonly></div>';
+ var cosBlock=cos.length?'<div><div class="lbl">Company access <span class="font-normal text-cap">(set by Deltablock, cannot be changed)</span></div><div class="space-y-2">'+cosHtml(cos)+'</div></div>':'<div class="persona-note">Administrator account: access to every company and the admin pages.</div>';
+ box.innerHTML='<h1 class="text-2xl font-semibold tracking-tight">Create your account</h1><p class="mb-6 mt-1 text-sm text-mut">'+intro+'</p><form id="f" class="space-y-4" novalidate><div><label class="lbl" for="nm">Your name</label><input id="nm" class="inp" value="'+(kind==='invite'?esc(inv.name):'')+'" autocomplete="name" required></div>'+emailField+cosBlock+'<div><label class="lbl" for="pw">Password</label><input id="pw" type="password" class="inp" placeholder="At least 12 characters" autocomplete="new-password" required></div><div><label class="lbl" for="pw2">Confirm password</label><input id="pw2" type="password" class="inp" autocomplete="new-password" required></div><div id="err" class="hidden text-sm" style="color:var(--bad)" role="alert"></div><button class="btn btn-p w-full !py-2.5">Create account</button><p class="text-xs text-cap">Prototype: the account is saved in this browser only and the password is neither stored nor checked.</p></form><a href="login.html" class="mt-5 inline-block text-sm text-mut">Back to sign in</a>';
+ var err=document.getElementById('err');
+ function show(html){err.innerHTML=html;err.classList.remove('hidden');}
+ document.getElementById('f').addEventListener('submit',function(e){e.preventDefault();err.classList.add('hidden');
+  var d={name:document.getElementById('nm').value,email:document.getElementById('em').value,password:document.getElementById('pw').value,confirm:document.getElementById('pw2').value};
+  var res=kind==='link'?App.registerFromLink(t,d):App.acceptInvite(t,d);
+  if(res.ok){location.href=res.home;return;}
+  if(res.code==='duplicate'){show('<div class="card p-4"><p class="font-medium text-ink">'+esc(res.error)+'</p><p class="mt-2 text-mut">An administrator can give you access to another company under Users &rarr; Edit access. This link has not been used up.</p><a class="btn btn-p mt-3" href="login.html">Log in</a></div>');return;}
+  if(res.code==='used'||res.code==='expired'||res.code==='invalid'){location.reload();return;}
+  show(esc(res.error));
+ });
 })();
 </script></body></html>

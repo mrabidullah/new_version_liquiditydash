@@ -4,9 +4,9 @@
 
 :root{--bg:#FAFAF8;--surf:#fff;--ink:#0A1220;--mut:#4B5A73;--cap:#5F6B80;--line:#E8E6E0;--hov:#F4F3EF;--pri:#0A1220;--onpri:#fff;--chart:#172B5E;
 --ok:#146C34;--okb:#E6F4EA;--warn:#A34A07;--warnb:#FDF1DE;--bad:#B91C1C;--badb:#FBE9E9;--inf:#2563C9;--infb:#EBF0FC;--side:#0A1220}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#070D19;--surf:#0E1729;--ink:#F2F1EE;--mut:#A9B3C6;--cap:#7F8AA0;--line:#1C2946;--hov:#14213C;--pri:#0A1220;--onpri:#fff;--chart:#8898BB;
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#070D19;--surf:#0E1729;--ink:#F2F1EE;--mut:#A9B3C6;--cap:#7F8AA0;--line:#1C2946;--hov:#14213C;--pri:#F2B705;--onpri:#0A1220;--chart:#8898BB;
 --ok:#6EE7A0;--okb:#10301F;--warn:#F8D66B;--warnb:#3A2810;--bad:#FCA5A5;--badb:#3A1515;--inf:#8DB4FF;--infb:#13264A;--side:#0A1220}}
-:root[data-theme="dark"]{--bg:#070D19;--surf:#0E1729;--ink:#F2F1EE;--mut:#A9B3C6;--cap:#7F8AA0;--line:#1C2946;--hov:#14213C;--pri:#0A1220;--onpri:#fff;--chart:#8898BB;
+:root[data-theme="dark"]{--bg:#070D19;--surf:#0E1729;--ink:#F2F1EE;--mut:#A9B3C6;--cap:#7F8AA0;--line:#1C2946;--hov:#14213C;--pri:#F2B705;--onpri:#0A1220;--chart:#8898BB;
 --ok:#6EE7A0;--okb:#10301F;--warn:#F8D66B;--warnb:#3A2810;--bad:#FCA5A5;--badb:#3A1515;--inf:#8DB4FF;--infb:#13264A;--side:#0A1220}
 
 @layer base{
@@ -290,3 +290,73 @@ button:disabled{opacity:.4;cursor:not-allowed}
 @media(min-width:901px){.side>a:first-child{margin:0;border-radius:0;padding:0 1.25rem;gap:.75rem}.side>a:first-child:hover{background:transparent}}
 /* Keep the desktop sidebar pinned to the viewport while page content scrolls. */
 @media(min-width:901px){.responsive-side{position:sticky;top:0;align-self:flex-start;height:100vh;height:100dvh;overflow:hidden}}
+
+/* ---- Client feedback round 3 ------------------------------------------------ */
+/* Company tags: one compact tag per company (used by App.chips on Users, Team, Sign-up links). */
+.chip-list{display:flex;flex-wrap:wrap;gap:.375rem;align-items:center}
+.chip{display:inline-flex;align-items:center;max-width:12rem;padding:.125rem .625rem;border:1px solid color-mix(in srgb,var(--mut) 35%,var(--line));border-radius:9999px;background:var(--hov);color:var(--ink);font-size:.75rem;font-weight:500;line-height:1.25rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Form feedback and scrollable modal for long forms. */
+.field-err{margin-top:.375rem;font-size:.8125rem;line-height:1.25;color:var(--bad)}
+.field-err[hidden]{display:none}
+/* Publish documents: these wrappers also carry a Tailwind display class (grid), which would otherwise win over the hidden attribute. */
+#pd-st[hidden],#pd-due-wrap[hidden]{display:none}
+.inp[aria-invalid=true]{border-color:var(--bad)}
+.modal-scroll{max-height:calc(100vh - 2rem);overflow-y:auto}
+details>summary{list-style-position:inside}
+details>summary:focus-visible{outline:2px solid #F2B705;outline-offset:2px;border-radius:4px}
+
+/* Buttons: states for light mode and dark mode. */
+.btn:disabled,.btn[disabled]{opacity:.5;cursor:not-allowed;pointer-events:none}
+.btn:active{background:var(--line)}
+.btn-p:hover{filter:brightness(1.08)}
+.btn-p:active{filter:brightness(.92);background:var(--pri)}
+.btn:focus-visible{outline:2px solid #F2B705;outline-offset:2px}
+:root[data-theme=dark] .btn{border-color:#3A4C73}
+:root[data-theme=dark] .btn:hover{background:#1C2B4C;border-color:#5B6E96}
+:root[data-theme=dark] .btn-p,:root[data-theme=dark] .btn-p:hover,:root[data-theme=dark] .btn-p:active{border-color:var(--pri);background:var(--pri);color:var(--onpri)}
+:root[data-theme=dark] .btn-d{color:#FCA5A5}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .btn{border-color:#3A4C73}:root:not([data-theme=light]) .btn:hover{background:#1C2B4C;border-color:#5B6E96}:root:not([data-theme=light]) .btn-p,:root:not([data-theme=light]) .btn-p:hover{border-color:var(--pri);background:var(--pri);color:var(--onpri)}}
+
+/* Utilities used by the new pages. Tailwind generates the same rules on `npm run build`; kept here so the committed stylesheet works without a rebuild. */
+.max-w-sm{max-width:24rem}.max-w-xl{max-width:36rem}.max-w-2xl{max-width:42rem}.min-w-\[760px\]{min-width:760px}
+.h-20{height:5rem}.pt-2{padding-top:.5rem}.text-left{text-align:left}.justify-center{justify-content:center}.cursor-pointer{cursor:pointer}
+.\!w-full{width:100%!important}@media(min-width:640px){.sm\:\!w-80{width:20rem!important}}
+
+/* ---- Round 4: Market activity colours, drawer, helpers ---- */
+:root{--oth:#6F86B3;--buy:#2F6FD0;--sell:#8456C4}
+:root[data-theme="dark"]{--oth:#7C93C2;--buy:#6FA2FF;--sell:#B391F0}
+.c-oth{fill:var(--oth)}.c-del{fill:#F2B705}
+.modal.drawer{place-items:stretch end;padding:0}
+.drawer-panel{display:flex;flex-direction:column;height:100%;width:100%;max-width:28rem;border-radius:0;overflow-y:auto}
+
+/* ---- Round 7: admin inside a company, page states, chart sizing ---- */
+.side .nav-label{margin:1rem 1.5rem .25rem;font-size:.6875rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#7F8AA0}
+.side .nav-co{margin:0 1.5rem .5rem;font-size:.875rem;font-weight:600;color:#fff}
+.sk{border-radius:6px;background:linear-gradient(90deg,var(--hov) 25%,var(--line) 37%,var(--hov) 63%);background-size:400% 100%;animation:sk-pulse 1.4s ease infinite}
+@keyframes sk-pulse{0%{background-position:100% 50%}100%{background-position:0 50%}}
+@media(prefers-reduced-motion:reduce){.sk{animation:none}}
+/* No outline on Deltablock segments: a stroke would add height and overstate thin volumes. */
+.c-lbl{fill:var(--mut);font-size:11px;font-weight:600;letter-spacing:.02em}
+.pager{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.75rem;border-top:1px solid var(--line);padding:.75rem 1rem}
+.svc-row{display:grid;grid-template-columns:1fr auto;gap:.5rem;align-items:start;padding:.75rem;border:1px solid var(--line);border-radius:8px}
+
+/* ---- Market activity: hover/tap readout and print layout ---- */
+.mk-hi{fill:var(--ink);opacity:.09;pointer-events:none}
+#plot svg{cursor:crosshair}
+#plot svg:focus-visible{outline:2px solid #F2B705;outline-offset:2px}
+.mk-readout{margin-top:.75rem;min-height:4.5rem;padding:.75rem 1rem;border:1px solid var(--line);border-radius:8px;background:var(--hov)}
+.mk-readout dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr));gap:.5rem 1.5rem}
+.print-only{display:none}
+@media print{
+ html,body{height:auto!important;min-height:0!important}
+ #root{height:0!important;min-height:0!important;overflow:hidden!important}
+ .print-only{display:block}
+ .mk-printmeta{margin:0 0 .75rem;font-size:12px;color:#0A1220}
+ #chart-card{--surf:#fff;--ink:#0A1220;--mut:#4B5A73;--cap:#5F6B80;--line:#E8E6E0;--hov:#F4F3EF;--chart:#172B5E;--oth:#6F86B3;background:#fff;color:#0A1220;padding:12px}
+ #chart-card,#chart-card *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ #chart-card .seg,#chart-card [data-save],.mk-readout,.mk-hi{display:none!important}
+ #chart-card .overflow-x-auto{overflow:visible}
+ #chart-card #plot{min-width:0}
+ #chart-card #plot svg{max-width:100%;height:auto}
+}
