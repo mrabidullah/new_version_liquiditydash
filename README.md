@@ -1,116 +1,377 @@
 # DeltaBlock LiquidityDash
 
-DeltaBlock LiquidityDash is a static, clickable prototype of a client portal for listed companies. It demonstrates the page structure, navigation, role-specific menus, and key user flows described in the LiquidityDash project brief.
+DeltaBlock LiquidityDash is a static, clickable prototype of a client portal for listed companies. It demonstrates the project structure, role-based navigation, company-level access, liquidity reporting, team management, subscriptions, support, and administrative workflows.
 
-> **Prototype only:** All portal data is sample data. This project has no backend, real authentication, server-side authorization, broker connection, or email delivery. Do not use it to store or display real client information.
+> **Prototype only:** The project contains sample data and simulates authentication, authorization, invitations, email, payments, and document storage in the browser. It has no backend, real security boundary, broker connection, external API, or email delivery. Do not enter or display real client information.
 
-## Run the prototype
+## Contents
 
-The site is plain HTML, CSS, and JavaScript. To serve it locally, open a terminal in `deltablock-static` and run:
+- [Features](#features)
+- [Roles and permissions](#roles-and-permissions)
+- [Quick start](#quick-start)
+- [Prototype sign-in](#prototype-sign-in)
+- [Page guide](#page-guide)
+- [How interactions work](#how-interactions-work)
+- [Project structure](#project-structure)
+- [Data model](#data-model)
+- [Page states and preview controls](#page-states-and-preview-controls)
+- [Building Tailwind CSS](#building-tailwind-css)
+- [Resetting the prototype](#resetting-the-prototype)
+- [Customization](#customization)
+- [Known limitations](#known-limitations)
 
-```powershell
-py -m http.server 8000
-```
-
-Then open [http://localhost:8000/login.html](http://localhost:8000/login.html). If the `py` launcher is unavailable, use `python -m http.server 8000` instead.
-
-The prototype can also be hosted by any static web server. There is no application server or database to start.
-
-## Preview roles
-
-On the login page, choose a role in **Prototype: sign in as** and submit the demo form. Each role has its own landing page and menu:
-
-| Role | Landing page | Main areas |
-| --- | --- | --- |
-| Client | `dashboard.html` | Overview, market activity, trade history, peer comparison, reports, statements, subscription, company profile, team, support |
-| Multi-company client | `companies.html` | Company overview and switcher, plus the client workspace for assigned companies |
-| Guest | `dashboard.html` | Read-only overview, trade history, and reports |
-| Admin | `admin.html` | Admin overview, companies, client sign-up links, access requests, users, subscriptions, data health, access log, support tickets, screen map |
-
-The login page prefills sample credentials for the selected persona. These are for navigating the prototype only; the form does not authenticate a real account.
-
-## Main flows and pages
+## Features
 
 ### Client workspace
 
-- `dashboard.html` — Client overview with headline KPIs, period selection, data status, peer summary, and recent items.
-- `market.html` — Price and volume activity.
-- `trades.html` — Trade history with date, side, and search filters, plus CSV export of the visible rows.
-- `comparison.html` — Anonymised peer comparison and optional comparison with assigned companies.
-- `reports.html` and `accounting.html` — Sample reports and statement rows.
-- `subscription.html` — Plan, status, term, renewal, and included services.
-- `company.html` — Company profile edit form with a local “under review” state.
-- `team.html` — Client team list and invitation/access controls for the sample account owner.
-- `tickets.html` and `ticket.html` — Support ticket list and sample conversation detail.
+- Company overview with liquidity KPIs and period controls
+- Market activity and Deltablock volume versus total market volume
+- Filterable trade history with totals and CSV export
+- Peer and sector comparison charts
+- Monthly reports and statements
+- Subscription plan, contracted services, dates, targets, and renewal status
+- Company profile management with an approval workflow
+- Company team management
+- Support tickets and message threads
+- Personal account settings
 
-### Join and access flows
+### Administration
 
-- `login.html` — Persona selector, login demo, and Request access form.
-- `signup-links.html` — Admin creates client sign-up links for one or more companies, previews them, and creates replacement links.
-- `signup.html` — Client account setup through a personal link; company access is displayed as fixed.
-- `guest-invite.html` — Guest invitation acceptance flow.
-- `password-reset.html` — Password reset request screen.
-- `access-requests.html` — Admin reviews and approves or rejects access requests.
+- Organization-wide admin overview
+- Company creation and company details
+- PDF report and statement publishing
+- Company-based sign-up links
+- Access request review
+- Profile change review
+- User and pending-admin management
+- Subscription administration
+- Data-feed health
+- Access log
+- Support ticket assignment and status management
+- Visual screen map
 
-### Admin and prototype map
+### User experience
 
-- `admin.html` — Admin summary and attention items.
-- `companies.html` — Company overview; **Open** selects that company before opening its workspace.
-- `users.html` — Admin-wide user list and company assignment controls.
-- `admin-subscriptions.html` — Admin subscription settings.
-- `data-health.html` — Sample feed freshness and status.
-- `access-log.html` — Admin-only sample access log.
-- `wireframes.html` — Clickable screen map showing the role menus, landing pages, and major flows.
+- Light and dark themes
+- Responsive desktop and mobile layouts
+- Loading, error, and empty-state previews
+- Currency and time-zone-aware company data
+- Delayed-feed warnings
+- Target status for time-in-market and spread
+- Browser-based toast notifications and dialogs
 
-## Sample data and browser storage
+## Roles and permissions
 
-Sample company, KPI, subscription, document, feed, person, access-request, and ticket data is defined in `deltablock-static/js/data.js`.
+Roles are simulated in `js/app.js`. Company access and Team-management rights are stored separately.
 
-Changes made while clicking through the prototype are saved in the current browser's `localStorage` under keys beginning with `dbt-`. This includes the demo session, selected company, invitations, sign-up links, access requests, subscriptions, profile changes, and ticket updates. Data is local to that browser and is not shared with another person or device. To restore the original sample state, clear this site's local storage in the browser's developer tools.
+| Role | Access | Main landing page |
+|---|---|---|
+| Client | One or more assigned companies, depending on the account | Overview or Companies |
+| Multi-company client | Multiple companies | Companies |
+| Guest | Read-only access to approved company information | Overview |
+| Admin | Organization-wide administration | Admin overview |
 
-The included PDFs in `deltablock-static/reports/` are sample report files. Some document and email actions are presentation-only and show a message or expose a demo link instead of connecting to a document service or sending email.
+Role behavior includes:
 
-## Styling and build
+- **Client / colleague:** Reads company data and can use permitted team and profile actions.
+- **Company manager:** May edit the company profile and manage the Team for a company they manage.
+- **Guest:** Can view Overview, Market activity, Trade history, Peer comparison, Reports, and Company profile. Guests cannot use Statements, Team, Subscription, or Support.
+- **Admin:** Can manage companies, users, subscriptions, access requests, profile reviews, documents, feeds, and support.
 
-The source stylesheet is `deltablock-static/src/input.css`; generated styles are in `deltablock-static/css/style.css`. The project uses Tailwind CSS 3.4.17 and includes `package-lock.json`.
+The menu, direct page URLs, action buttons, and mutation functions use the shared permission helpers in `js/app.js`. These are prototype checks only and must not be reused as a production authorization system.
 
-From `deltablock-static`, install the development dependency and rebuild CSS with:
+## Quick start
+
+### Option 1: Open a local web server
+
+The portal uses relative URLs and browser JavaScript, so it should be served over HTTP rather than opened with `file://`.
+
+Using Python:
+
+```powershell
+python -m http.server 8000
+```
+
+Then open:
+
+```text
+http://localhost:8000/login.html
+```
+
+Using Node.js, if a server package is installed globally:
+
+```powershell
+npx serve .
+```
+
+### Option 2: Build CSS and run
+
+Requires Node.js and npm.
 
 ```powershell
 npm install
 npm run build
+python -m http.server 8000
 ```
 
-To rebuild CSS automatically while editing:
+Open `http://localhost:8000/login.html`.
+
+## Prototype sign-in
+
+Open [login.html](login.html) and choose a persona in **Prototype: sign in as**.
+
+| Persona | Simulated identity | Intended purpose |
+|---|---|---|
+| Client | Aisha Khan | One-company client and company manager |
+| Multi-company client | Diego Alvarez | Multi-company navigation and company switching |
+| Guest | Jordan Lee | Read-only company access |
+| Admin | Khan Abid | Administrative workflows |
+
+The password is intentionally not checked. Selecting a persona replaces the email and session persona. Other users created through sign-up links or invitations can sign in by entering their saved email address.
+
+The login page also supports:
+
+- Access requests
+- Password-reset simulation
+- Sign-up link registration
+- Guest and colleague invitations
+- Pending-admin setup links
+
+## Page guide
+
+### Authentication and account
+
+| Page | Purpose |
+|---|---|
+| [login.html](login.html) | Persona selection and prototype sign-in |
+| [signup.html](signup.html) | Create an account using a valid sign-up link |
+| [password-reset.html](password-reset.html) | Simulated password reset |
+| [account.html](account.html) | Update the signed-in user's name and email |
+| [guest-invite.html](guest-invite.html) | Accept a guest or colleague invitation |
+
+### Client pages
+
+| Page | Purpose |
+|---|---|
+| [dashboard.html](dashboard.html) | Overview, KPIs, target status, peer summary, and latest items |
+| [market.html](market.html) | Market volume, Deltablock share, price, and trading activity |
+| [trades.html](trades.html) | Paginated trade history, filters, totals, and CSV export |
+| [comparison.html](comparison.html) | Peer ranges and 3-month, 6-month, and 1-year comparisons |
+| [reports.html](reports.html) | Published reports and PDFs |
+| [accounting.html](accounting.html) | Statements and accounting documents |
+| [subscription.html](subscription.html) | Contracted services, targets, term, and renewal |
+| [company.html](company.html) | Company profile and manager edit workflow |
+| [team.html](team.html) | Company team list and member invitations |
+| [tickets.html](tickets.html) | Client support ticket list |
+| [ticket.html](ticket.html) | Individual support conversation |
+
+### Admin pages
+
+| Page | Purpose |
+|---|---|
+| [admin.html](admin.html) | Organization-wide metrics and target status |
+| [companies.html](companies.html) | Company list and company creation |
+| [publish.html](publish.html) | Publish reports or statements to companies |
+| [signup-links.html](signup-links.html) | Create and manage company-based sign-up links |
+| [access-requests.html](access-requests.html) | Approve or reject access requests |
+| [profile-reviews.html](profile-reviews.html) | Approve or reject proposed company profile changes |
+| [users.html](users.html) | Users, colleagues, guests, and pending administrators |
+| [admin-subscriptions.html](admin-subscriptions.html) | Review and edit company subscriptions |
+| [data-health.html](data-health.html) | Data-feed status and freshness |
+| [access-log.html](access-log.html) | Sample sign-in activity and search |
+| [tickets.html](tickets.html) | Admin support-ticket queue |
+| [wireframes.html](wireframes.html) | Map of prototype screens |
+
+## How interactions work
+
+### Company switching
+
+Multi-company clients can open **Companies** and select a company. The active company is stored in `localStorage` under `dbt-company`. Data pages read that selection and use the appropriate currency, target, feed, and sample figures.
+
+### Team management
+
+Team membership is company-based:
+
+- Everyone with access to a company can see the company Team.
+- Company managers can invite colleagues or guests and change permitted management rights.
+- Admins can manage users across the workspace.
+- An invite is a browser-simulated action; no email is sent.
+
+### Sign-up links
+
+Admin-created sign-up links are assigned to one or more companies. A link does not reserve a name or email address. The recipient supplies both when registering.
+
+The registration flow rejects duplicate email addresses, ignoring letter case. A used link records the resulting account after submission.
+
+### Profile changes
+
+Company managers can propose profile edits. Proposed changes are saved as review records under `dbt-profile-reviews`.
+
+Admins approve or reject each review in [profile-reviews.html](profile-reviews.html). Approved fields are stored in `dbt-profile-approved` and applied on top of the sample company data.
+
+### Published documents
+
+Admins can publish a PDF to a company. Browser storage is used, with a 1 MB file-size limit. This is only a prototype document store and should not be used for confidential or real documents.
+
+### Support tickets
+
+Ticket status wording is role-aware:
+
+- **With Deltablock** or **Waiting for your reply** for clients
+- **Needs our reply**, **Waiting on client**, or **Resolved** in admin workflows
+
+Older status values are migrated when the prototype loads.
+
+### Data and persistence
+
+Interactive changes are stored in browser `localStorage`:
+
+- Session and selected company
+- People and team membership
+- Invitations and sign-up links
+- Access requests
+- Profile edits and approvals
+- Support tickets
+- Subscription updates
+- Published document metadata and file content
+- Theme preference
+
+Only keys prefixed with `dbt-` belong to the prototype. Browser storage is specific to the browser and origin. Clearing site data or using another browser starts from a separate or empty prototype state.
+
+## Project structure
+
+```text
+deltablock-static/
+├── *.html                  # Individual portal pages
+├── css/
+│   └── style.css           # Compiled Tailwind and custom styles
+├── js/
+│   ├── app.js              # Shared shell, permissions, storage, workflows
+│   ├── data.js             # Sample companies, users, KPIs, reports, tickets
+│   └── theme.js            # Light/dark theme initialization
+├── src/
+│   └── input.css           # Tailwind input and custom source styles
+├── reports/
+│   └── *.pdf               # Sample PDF documents
+├── package.json
+├── tailwind.config.js
+└── README.md
+```
+
+The HTML pages load `js/data.js` and `js/app.js`, then call `App.mount(...)` for the shared sidebar, top bar, role guard, company selection, page states, and content renderer.
+
+## Data model
+
+Sample data is centralized in [js/data.js](js/data.js).
+
+Key collections include:
+
+- `COMPANIES`: Company profile, exchange, share price, currency, time zone, feed state, and targets
+- `ORDER`: Company display order
+- `KPI`: Time-in-market, volume, spread, turnover, and Deltablock share by period
+- `PEER_GROUPS`: Anonymized peer ranges
+- `SUB`: Subscription plans and contracted services
+- `REPORTS`: Report and statement metadata
+- `LINKS`: Sign-up links
+- `REQUESTS`: Access requests
+- `PEOPLE`: Administrators, clients, colleagues, and guests
+- `TICKETS`: Support tickets and conversation threads
+- `ACCESS_LOG`: Sample sign-in records
+- `FEEDS`: Feed freshness and status
+- `MARKET`: Market trades and buy-side activity
+
+Several values are deterministic: company series are generated from the company ID and a fixed seed, so Overview, Market activity, Trade history, and Peer comparison remain visually consistent for a session.
+
+Sample companies include:
+
+- Company 1: XETRA, EUR
+- Company 2: Euronext, EUR
+- Company 3: SGX Catalist, SGD
+
+The sample data date is 23 October 2026.
+
+## Page states and preview controls
+
+Selected data pages support Normal, Loading, Error, and Empty previews:
+
+- Overview
+- Market activity
+- Trade history
+- Peer comparison
+- Reports
+- Statements
+
+Use the **Prototype: preview this page as** control at the bottom of a supported page, or append a URL parameter:
+
+```text
+dashboard.html?state=loading
+dashboard.html?state=error
+dashboard.html?state=empty
+```
+
+Loading and error states demonstrate page behavior only. They do not represent real network failures or API responses.
+
+## Building Tailwind CSS
+
+Tailwind is configured in [tailwind.config.js](tailwind.config.js). Its content paths scan HTML pages and JavaScript files.
+
+```powershell
+npm run build
+```
+
+Build output:
+
+```text
+css/style.css
+```
+
+For development with automatic rebuild:
 
 ```powershell
 npm run watch
 ```
 
-The existing generated CSS is already present, so installing dependencies is only needed when rebuilding or watching the stylesheet.
+Run `npm run build` after adding or changing Tailwind utility classes. Custom shared styles are maintained in [src/input.css](src/input.css).
 
-## Project structure
+## Resetting the prototype
 
-```text
-.
-├── README.md                    # This project overview
-└── deltablock-static/
-    ├── *.html                   # Portal pages and flows
-    ├── js/
-    │   ├── app.js               # Shared shell, role menus, helpers, local storage
-    │   ├── data.js              # Sample data
-    │   └── theme.js             # Theme preference handling
-    ├── css/style.css            # Generated and supplemental styles
-    ├── src/input.css            # Tailwind and custom style source
-    ├── reports/                 # Sample report PDFs
-    ├── package.json             # Build scripts and Tailwind dependency
-    └── tailwind.config.js       # Tailwind content paths and theme
+To remove prototype state while preserving the theme:
+
+```javascript
+Object.keys(localStorage)
+  .filter((key) => key.startsWith("dbt-") && key !== "dbt-theme-v2")
+  .forEach((key) => localStorage.removeItem(key));
+
+location.reload();
 ```
 
-## Important implementation limits
+Run this in the browser developer console while on the prototype origin.
 
-- Role selection and page access checks run in browser JavaScript. They are useful for demonstrating menus and screens, but they do **not** secure data. A production service must authenticate users and enforce company access on the server for every request.
-- All interactions and saved state are local to one browser. There is no API, database, email provider, audit pipeline, or live broker feed.
-- KPI and feed values are illustrative. They do not represent live or verified trading data.
-- The password reset screen demonstrates the request step only; a real reset-token and password-change flow must be provided by the authentication service.
-- Private documents, company-profile approval, operational alerts, automated ingestion, tests, and deployment need production services and a technical plan beyond this static prototype.
+The application can also migrate saved schemas from earlier prototype versions in place. It does not reset existing browser data automatically.
+
+## Customization
+
+Main customization areas:
+
+- [js/data.js](js/data.js): sample companies, KPIs, people, subscriptions, tickets, and reports
+- [js/app.js](js/app.js): navigation, role behavior, company access, storage, workflows, and shared rendering helpers
+- [tailwind.config.js](tailwind.config.js): Tailwind theme configuration
+- [src/input.css](src/input.css): custom CSS and UI styles
+- [js/theme.js](js/theme.js): theme initialization
+- `*.html`: page-specific content and interactions
+- [reports/](reports/): PDF files referenced by sample report data
+
+When changing a page, update the sample data and role/navigation behavior together to keep Overview, Market activity, Trade history, and Peer comparison consistent.
+
+## Known limitations
+
+- No server-side authentication or authorization
+- Passwords are not checked or stored securely
+- Emails and invitations are not delivered
+- Payment and subscription changes are simulated
+- Documents can only be stored within browser limits
+- Sample data is not live market data
+- Browser local storage can be modified or cleared
+- Demo state is not synchronized between devices or users
+- Direct URLs do not establish a secure backend session
+- PDF and CSV output is for demonstration only
