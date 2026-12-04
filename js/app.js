@@ -21,14 +21,27 @@
     guest: { pid: 'p6', label: 'Guest', name: 'Jordan Lee', email: 'jordan@example.com', companies: ['c1'], owner: false, tenant: 'aisha.khan@gmail.com', home: 'dashboard.html', homeName: 'Overview', area: 'Guest access' },
     admin: { pid: 'p1', label: 'Admin', name: 'Khan Abid', email: 'khan@gmail.com', companies: [], owner: true, home: 'admin.html', homeName: 'Admin overview', area: 'Admin' }
   };
-  var CLIENT_NAV = [['dashboard.html', 'Overview'], ['market.html', 'Market activity'], ['trades.html', 'Trade history'], ['comparison.html', 'Peer comparison'], ['reports.html', 'Reports'], ['accounting.html', 'Statements'], ['subscription.html', 'Subscription'], ['company.html', 'Company profile'], ['team.html', 'Team'], ['tickets.html', 'Support']];
+  var CLIENT_NAV = [['dashboard.html', 'Overview'], ['market.html', 'Market activity'], ['trades.html', 'Trade history'], ['comparison.html', 'Peer comparison'], ['reports.html', 'Reports'], ['accounting.html', 'Statements & Subscription'], ['tickets.html', 'Support']];
   var COMPANY_NAV = CLIENT_NAV.filter(function (n) { return n[0] !== 'tickets.html'; });
   var NAV = {
     client: CLIENT_NAV,
     multi: [['companies.html', 'Companies']].concat(CLIENT_NAV),
-    guest: [['dashboard.html', 'Overview'], ['market.html', 'Market activity'], ['trades.html', 'Trade history'], ['comparison.html', 'Peer comparison'], ['reports.html', 'Reports'], ['company.html', 'Company profile']],
-    admin: [['admin.html', 'Admin overview'], ['companies.html', 'Companies'], ['publish.html', 'Publish documents'], ['signup-links.html', 'Client sign-up links'], ['access-requests.html', 'Access requests'], ['profile-reviews.html', 'Profile reviews'], ['users.html', 'Users'], ['admin-subscriptions.html', 'Subscriptions'], ['data-health.html', 'Data health'], ['access-log.html', 'Access log'], ['tickets.html', 'Support tickets'], ['wireframes.html', 'Screen map']]
+    guest: [['dashboard.html', 'Overview'], ['market.html', 'Market activity'], ['trades.html', 'Trade history'], ['comparison.html', 'Peer comparison'], ['reports.html', 'Reports']],
+    admin: [['admin.html', 'Admin overview'], ['companies.html', 'Companies'], ['publish.html', 'Publish documents'], ['signup-links.html', 'Client sign-up links'], ['access-requests.html', 'Access requests'], ['profile-reviews.html', 'Profile reviews'], ['users.html', 'Users'], ['admin-subscriptions.html', 'Subscriptions'], ['access-log.html', 'Access log'], ['tickets.html', 'Support tickets'], ['wireframes.html', 'Screen map']]
   };
+
+  /* Profile dropdown (opens from the signed-in name in the top bar). The order below is fixed by the client.
+     `roles` mirrors the roles passed to App.mount on each destination page, so the menu never offers a page the person cannot open.
+     `company` items belong to one company: they show for a client only while they have a company, and for an admin only inside a company workspace. */
+  var ACCOUNT_MENU = [
+    { href: 'account.html', label: 'My account', roles: ['client', 'multi', 'guest', 'admin'] },
+    { href: 'company.html', label: 'Company profile', roles: ['client', 'multi', 'guest', 'admin'], company: true },
+    { href: 'team.html', label: 'Team', roles: ['client', 'multi', 'admin'], company: true },
+    { href: 'data-health.html', label: 'Data health', roles: ['admin'] }
+  ];
+  function accountMenu(role, inCompany) {
+    return ACCOUNT_MENU.filter(function (it) { return it.roles.indexOf(role) >= 0 && (!it.company || inCompany); });
+  }
 
   function defaultSession(role) {
     var r = ROLES[role];
@@ -86,9 +99,9 @@
   function targetStatus(id) {
     var co = D.COMPANIES[id], K = D.KPI[id];
     if (!co || !K || co.timTarget == null || co.sprTarget == null) return { state: 'none', issues: [] };
-    var k = K['30d'], issues = [];
+    var k = K['30d'], issues = [], ms = medianSpread(id, 30), spr = ms === null ? k.spr : ms;
     if (k.tim < co.timTarget) issues.push('Time in market ' + k.tim.toFixed(1) + '% (target ' + co.timTarget + '%)');
-    if (k.spr > co.sprTarget) issues.push('Spread ' + k.spr.toFixed(1) + ' bps (target ' + co.sprTarget + ' bps)');
+    if (spr > co.sprTarget) issues.push('Median spread ' + spr.toFixed(1) + ' bps (target ' + co.sprTarget + ' bps)');
     return { state: issues.length ? 'off' : 'on', issues: issues };
   }
   function targetBadge(t) { return t.state === 'on' ? badge('ok', 'On target') : t.state === 'off' ? badge('warn', 'Off target') : badge('dr', 'No target data'); }
@@ -113,16 +126,94 @@
   function fmtDate(iso) { return new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(iso + 'T00:00:00Z')); }
   function addIso(iso, n) { var d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
 
-  /* Peer position of a company against an anonymised peer group (30-day figures). */
-  var MEASURES = [['Average daily volume', 'shares', 'vol'], ['Average spread', 'bps', 'spr'], ['Time at minimum spread', '%', 'tim'], ['Market turnover', '%', 'turn']];
-  function fmtM(i, v) { return i === 0 ? num(v) : i === 1 ? Number(v).toFixed(1) : i === 2 ? Number(v).toFixed(1) + '%' : Number(v).toFixed(2) + '%'; }
+  /* ---------- median reporting ----------
+     The client reports medians instead of arithmetic averages, because a few extreme trading days distort an average.
+     median() works on a copy: sort numerically, take the middle value, or the mean of the two middle values when the count is even. */
+  function median(vals) {
+    var a = (vals || []).filter(function (v) { return v !== null && v !== undefined && v !== '' && isFinite(Number(v)); }).map(Number).sort(function (x, y) { return x - y; });
+    var n = a.length, h = n >> 1;
+    return n ? (n % 2 ? a[h] : (a[h - 1] + a[h]) / 2) : null;
+  }
+  var DAYS = 364, dayCache = {}; /* daily observations kept per company; 364 days = the 12-month range on Market activity */
+  var PERIOD_DAYS = { '24h': 1, '7d': 7, '30d': 30 }; /* reporting periods on Overview and Market activity, as numbers of daily observations */
+  function splitInt(r, n, total, lo, hi, wts) { /* integers that add up exactly to total */
+    var w = [], sum = 0, i; for (i = 0; i < n; i++) { w.push((wts ? wts[i] : 1) * (lo + r() * (hi - lo))); sum += w[i]; }
+    var out = [], acc = 0; for (i = 0; i < n; i++) { out.push(Math.floor(total * w[i] / sum)); acc += out[i]; }
+    var rem = total - acc; i = 0; while (rem > 0) { out[i % n]++; rem--; i++; }
+    return out;
+  }
+  /* n positive values (mostly steady, the odd wide-spread day) whose arithmetic mean is exactly `mean`. */
+  function skewed(r, n, mean) {
+    var w = [], sum = 0, i, x;
+    for (i = 0; i < n; i++) { x = 0.9 + r() * 0.2; if (r() < 0.1) x *= 1.5 + r(); w.push(x); sum += x; }
+    return w.map(function (v) { return v / sum * n * mean; });
+  }
+  /* One consistent daily model per company. Segment totals are pinned to the same KPI figures the Overview uses
+     (24h, 7d, 30d, since contract start), so volumes, shares and chart bars always agree.
+     Every day also carries a spread observation (s, bps). The daily spreads are illustrative sample data: their arithmetic mean over the last 24 hours,
+     7 days and 30 days equals the KPI spread, so the existing average stays a valid mean of the same data while the median is calculated from the days. */
+  function dailyModel(co) {
+    var K = D.KPI[co.id]; if (!K) return null;
+    var sub = window.App.subs()[co.id], key = co.id + '|' + ((sub && sub.startIso) || '');
+    if (dayCache[key]) return dayCache[key];
+    var N = DAYS, r = rng(seedOf(co.id) + 4242), price = series(co.id, N, 5), tot = new Array(N), del = new Array(N), i;
+    var daysSince = sub && sub.startIso ? Math.round((Date.parse(D.TODAY) - Date.parse(sub.startIso)) / 86400000) : N;
+    var s0 = Math.max(0, N - 1 - daysSince);
+    var d24 = Math.round(K['24h'].vol * K['24h'].share / 100), d7 = Math.round(K['7d'].vol * K['7d'].share / 100), d30 = Math.round(K['30d'].vol * K['30d'].share / 100), dS = Math.round(K.since.vol * K.since.share / 100);
+    var segs = [[N - 1, N - 1, K['24h'].vol, d24], [N - 7, N - 2, K['7d'].vol - K['24h'].vol, d7 - d24], [N - 30, N - 8, K['30d'].vol - K['7d'].vol, d30 - d7]];
+    if (s0 < N - 30) segs.push([s0, N - 31, K.since.vol - K['30d'].vol, dS - d30]);
+    segs.forEach(function (g) { var n = g[1] - g[0] + 1, t = splitInt(r, n, g[2], 0.6, 1.4), dl = splitInt(r, n, g[3], 0.8, 1.2, t); for (var k = 0; k < n; k++) { tot[g[0] + k] = t[k]; del[g[0] + k] = dl[k]; } });
+    var avg = co.vol30 / 30; for (i = 0; i < (s0 < N - 30 ? s0 : N - 30); i++) { tot[i] = Math.round(avg * (0.5 + r() * 1.0)); del[i] = 0; }
+    /* daily spread observations: nested windows pinned so the mean of the last 1, 7 and 30 days equals the KPI figures */
+    var rs = rng(seedOf(co.id) + 8181), sp = new Array(N), k1 = K['24h'].spr, k7 = K['7d'].spr, k30 = K['30d'].spr;
+    function fill(a, b, mean) { var v = skewed(rs, b - a + 1, mean > 0 ? mean : k30); for (var k = 0; k < v.length; k++) sp[a + k] = v[k]; }
+    sp[N - 1] = k1; fill(N - 7, N - 2, (7 * k7 - k1) / 6); fill(N - 30, N - 8, (30 * k30 - 7 * k7) / 23); fill(0, N - 31, k30);
+    var days = []; for (i = 0; i < N; i++) days.push({ iso: addIso(D.TODAY, i - (N - 1)), p: price[i].p, tot: tot[i], del: del[i], oth: tot[i] - del[i], s: sp[i] });
+    return (dayCache[key] = { days: days, d24: d24, d30: d30, dS: dS, K: K, sub: sub });
+  }
+  function nDays(per) { return typeof per === 'number' ? per : PERIOD_DAYS[per]; }
+  /* The `per` daily observations that end `back` days before the latest day. */
+  function windowOf(m, per, back) { var n = nDays(per), end = m.days.length - (back || 0); return m.days.slice(Math.max(0, end - n), end); }
+  function medianOf(id, field, per, back) { var co = D.COMPANIES[id], m = co && dailyModel(co); return m ? median(windowOf(m, per, back).map(function (x) { return x[field]; })) : null; }
+  function medianSpread(id, per, back) { return medianOf(id, 's', per, back); }
+  function medianVolume(id, per, back) { return medianOf(id, 'tot', per, back); }
+  /* Time in market: ONE source for Overview and Market activity (KPI[id][period].tim), so both pages always show the same figure for a period. */
+  function timeInMarket(id, per) {
+    var K = D.KPI[id], k = K && K[per], co = D.COMPANIES[id]; if (!k) return null;
+    var tgt = co && co.timTarget != null ? co.timTarget : null;
+    return { value: k.tim, delta: k.timD, target: tgt, met: tgt == null ? null : k.tim >= tgt };
+  }
+  /* Peer figures with the daily-volume reference swapped in for the first measure (see PEER_GROUPS[].daily in data.js). */
+  function peerView(g) {
+    var d = g.daily, v = { id: g.id, name: g.name, n: g.n, median: g.median.slice(), lo: g.lo.slice(), hi: g.hi.slice(), range: g.range.slice() };
+    if (d) { v.median[0] = d.median; v.lo[0] = d.lo; v.hi[0] = d.hi; v.range[0] = d.range; }
+    return v;
+  }
+  /* Data health summary for Admin overview, from the same D.FEEDS the Data health page lists. */
+  function feedHealth() {
+    var f = D.FEEDS || [], bad = f.filter(function (x) { return x[5][0] !== 'ok'; }).length;
+    return { total: f.length, attention: bad, ok: f.length - bad, state: !f.length ? 'none' : bad ? 'attention' : 'healthy' };
+  }
+  /* Market depth: shares available to buy and sell close to the current price. Illustrative sample (no live order book). */
+  function marketDepth(co) {
+    var M = D.MARKET[co.id], d = M && M.depth, b, s, r, base;
+    if (d) { b = d.buy; s = d.sell; }
+    else { r = rng(seedOf(co.id) + 777); base = (co.vol30 || 0) / 30; b = Math.round(base * (5 + r() * 2) / 100) * 100; s = Math.round(base * (5 + r() * 2) / 100) * 100; }
+    return { buy: b, sell: s, total: b + s };
+  }
+
+  /* Peer position of a company against an anonymised peer group (30-day figures; volume and spread are medians of the daily observations). */
+  var MEASURES = [['Median daily volume', 'shares', 'vol'], ['Median spread', 'bps', 'spr'], ['Time at minimum spread', '%', 'tim'], ['Market turnover', '%', 'turn']];
+  function fmtM(i, v) { return i === 0 ? num(Math.round(v)) : i === 1 ? Number(v).toFixed(1) : i === 2 ? Number(v).toFixed(1) + '%' : Number(v).toFixed(2) + '%'; }
   function position(id, g) {
-    var k = D.KPI[id]['30d'];
+    var k = D.KPI[id]['30d'], pv = peerView(g);
     return MEASURES.map(function (m, i) {
-      var v = k[m[2]], med = g.median[i], d = (v - med) / med, st;
+      var v = i === 0 ? medianVolume(id, 30) : i === 1 ? medianSpread(id, 30) : null;
+      if (v === null) v = k[m[2]];
+      var med = pv.median[i], d = (v - med) / med, st;
       if (Math.abs(d) < 0.1) st = ['inf', 'Near median'];
       else { var up = d > 0; st = [(i === 1 ? !up : up) ? 'ok' : 'warn', up ? 'Above median' : 'Below median']; }
-      return { label: m[0], unit: m[1], value: fmtM(i, v), median: fmtM(i, med), range: g.range[i], state: st };
+      return { label: m[0], unit: m[1], value: fmtM(i, v), median: fmtM(i, med), range: pv.range[i], state: st };
     });
   }
   function spark(vals) {
@@ -664,7 +755,24 @@
         switcher = '<span class="chip hidden sm:inline-flex">' + esc(ctx.co.name) + '</span>';
       }
     }
-    var themeBtn = '<button type="button" data-theme-toggle class="btn !p-2" aria-label="Toggle dark mode" title="Toggle dark mode"><span class="t-moon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg></span><span class="t-sun"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></span></button>';
+    /* Profile dropdown: the signed-in name opens My account, Company profile, Team, Data health (admins), the theme switch and Sign out.
+       Which items appear comes from ACCOUNT_MENU (same roles as each destination page). Company items need a company: for an admin only inside a company workspace. */
+    var inCompany = s.role === 'admin' ? !!scopedCo : !!ctx.co;
+    var pmItems = accountMenu(s.role, inCompany).map(function (it) {
+      var on = it.href === activeHref;
+      return '<a role="menuitem" tabindex="-1" class="pm-item' + (on ? ' on' : '') + '" href="' + it.href + '"' + (on ? ' aria-current="page"' : '') + '>' + esc(it.label) + '</a>';
+    }).join('');
+    var pmActive = accountMenu(s.role, inCompany).some(function (it) { return it.href === activeHref; });
+    var darkNow = document.documentElement.dataset.theme === 'dark';
+    var profile = '<div class="pm" data-profile-menu><button type="button" id="profile-btn" class="pm-btn' + (pmActive ? ' on' : '') + '" aria-haspopup="menu" aria-expanded="false" aria-controls="profile-menu" aria-label="Account menu. Signed in as ' + esc(s.name) + ', ' + esc(roleName(ctx)) + '">' +
+      '<span class="grid h-8 w-8 shrink-0 place-items-center" style="color:#F2B705" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.25"/><path d="M5.5 20c.35-3.45 2.75-5.5 6.5-5.5s6.15 2.05 6.5 5.5"/></svg></span>' +
+      '<span class="hidden text-left leading-tight sm:block"><span class="block text-sm font-semibold text-ink">' + esc(s.name) + '</span><span class="block text-xs text-cap">' + esc(roleName(ctx)) + '</span></span>' +
+      '<svg class="pm-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>' +
+      '<div class="pm-menu" id="profile-menu" role="menu" aria-labelledby="profile-btn" hidden>' + pmItems +
+      '<div class="pm-sep" role="separator"></div>' +
+      '<button type="button" role="menuitemcheckbox" tabindex="-1" class="pm-item pm-theme" data-theme-toggle data-theme-switch aria-checked="' + darkNow + '"><span>Dark mode</span><span class="pm-switch" aria-hidden="true"><i></i></span></button>' +
+      '<div class="pm-sep" role="separator"></div>' +
+      '<a role="menuitem" tabindex="-1" class="pm-item" href="login.html">Sign out</a></div></div>';
 
     return '<input id="responsive-nav" class="sr-only" type="checkbox"><label class="nav-backdrop" for="responsive-nav" aria-label="Close navigation"></label>' +
       '<div class="flex min-h-screen"><aside class="side responsive-side flex w-52 shrink-0 flex-col" aria-label="Main">' +
@@ -672,22 +780,20 @@
       '<nav class="flex-1 py-4">' + items + '</nav>' + help + '</aside>' +
       '<div class="min-w-0 flex-1"><header class="flex h-14 items-center border-b bg-surf px-6"><label class="btn mobile-menu" for="responsive-nav" aria-label="Open navigation"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></label>' +
       '<div class="hidden items-center gap-2 text-sm text-cap sm:flex">' + crumb + '</div>' +
-      '<div class="ml-auto flex items-center gap-3">' + switcher + themeBtn +
-      '<a href="login.html" class="text-sm text-mut hover:underline">Sign out</a>' +
-      '<a href="account.html" class="flex items-center gap-2 border-l pl-3 hover:opacity-80" title="My account" aria-label="My account. Signed in as ' + esc(s.name) + ', ' + esc(roleName(ctx)) + '"><span class="grid h-8 w-8 shrink-0 place-items-center" style="color:#F2B705" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.25"/><path d="M5.5 20c.35-3.45 2.75-5.5 6.5-5.5s6.15 2.05 6.5 5.5"/></svg></span><div class="hidden leading-tight sm:block"><div class="text-sm font-semibold text-ink">' + esc(s.name) + '</div><div class="text-xs text-cap">' + esc(roleName(ctx)) + '</div></div></a></div></header>' +
+      '<div class="ml-auto flex items-center gap-3">' + switcher + profile + '</div></header>' +
       '<main id="main" class="mx-auto max-w-[1280px] p-6 md:p-8"></main></div></div><div id="overlays"></div><div id="toast" class="toast" role="status" aria-live="polite"></div>';
   }
 
   function denied(ctx) {
     var r = ctx.roleInfo;
-    return '<div class="card mx-auto mt-10 max-w-lg p-8 text-center"><h1 class="text-xl font-semibold">This page is not part of your access</h1><p class="mt-2 text-sm text-mut">' + esc(r.label) + ' accounts do not include this page' + (ctx.role === 'guest' ? ' (guests have read-only access to Overview, Market activity, Trade history, Peer comparison, Reports and Company profile only)' : '') + '. Your menu shows everything you can open.</p><a class="btn btn-p mt-6" href="' + r.home + '">Go to ' + esc(r.homeName) + '</a></div>';
+    return '<div class="card mx-auto mt-10 max-w-lg p-8 text-center"><h1 class="text-xl font-semibold">This page is not part of your access</h1><p class="mt-2 text-sm text-mut">' + esc(r.label) + ' accounts do not include this page' + (ctx.role === 'guest' ? ' (guests have read-only access to Overview, Market activity, Trade history, Peer comparison, Reports and Company profile only)' : '') + '. Your menus show everything you can open.</p><a class="btn btn-p mt-6" href="' + r.home + '">Go to ' + esc(r.homeName) + '</a></div>';
   }
 
   function noData(ctx) {
     var co = ctx.co, vals = [];
     if (co.price != null) vals.push(['Reference price', money(co, co.price)]);
     if (co.vol30 != null) vals.push(['Volume, last 30 days', num(co.vol30) + ' shares']);
-    if (co.spread30 != null) vals.push(['Average spread, last 30 days', Number(co.spread30).toFixed(1) + ' bps']);
+    if (co.spread30 != null) vals.push(['Median spread, last 30 days', Number(co.spread30).toFixed(1) + ' bps']);
     var extra = vals.length ? '<dl class="mx-auto mt-5 grid max-w-sm gap-2 text-left text-sm">' + vals.map(function (v) { return '<div class="flex justify-between gap-4 border-t pt-2"><dt class="text-cap">' + v[0] + '</dt><dd class="mono">' + v[1] + '</dd></div>'; }).join('') + '</dl><p class="mt-2 text-xs text-cap">Values entered by an administrator when the company was added.</p>' : '';
     var act = ctx.role === 'admin' ? '<a class="btn btn-p" href="data-health.html">Open Data health</a> <a class="btn" href="companies.html">Back to Companies</a>' : '<a class="btn btn-p" href="tickets.html?new=1&subject=' + encodeURIComponent('Market data for ' + co.name) + '">Ask support</a>';
     return '<div class="card mx-auto mt-10 max-w-xl p-8 text-center"><span class="bd dr">Not available yet</span><h1 class="mt-3 text-xl font-semibold">No market data for ' + esc(co.name) + ' yet</h1><p class="mt-2 text-sm text-mut">No trade or reference-price feed has been connected for this company, so no figures are shown rather than made-up ones.</p>' + extra + '<div class="mt-6 flex flex-wrap justify-center gap-2">' + act + '</div></div>';
@@ -728,6 +834,37 @@
     return ctx;
   }
 
+  /* Profile dropdown behaviour: click the name to open or close; Escape, a click outside or Tab closes it; arrow keys, Home and End move between items. */
+  function wireProfileMenu() {
+    var wrap = document.querySelector('[data-profile-menu]'); if (!wrap) return;
+    var btn = wrap.querySelector('.pm-btn'), menu = wrap.querySelector('.pm-menu');
+    function items() { return [].slice.call(menu.querySelectorAll('[role^="menuitem"]')); }
+    function isOpen() { return !menu.hidden; }
+    function open(focusAt) {
+      menu.hidden = false; btn.setAttribute('aria-expanded', 'true');
+      if (focusAt !== null) { var it = items(); (it[focusAt < 0 ? it.length - 1 : focusAt] || it[0]).focus(); }
+    }
+    function close(returnFocus) {
+      if (!isOpen()) return;
+      menu.hidden = true; btn.setAttribute('aria-expanded', 'false');
+      if (returnFocus) btn.focus();
+    }
+    btn.addEventListener('click', function (e) { if (isOpen()) close(false); else open(e.detail === 0 ? 0 : null); }); /* detail 0 = opened with the keyboard */
+    btn.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); open(e.key === 'ArrowDown' ? 0 : -1); }
+    });
+    menu.addEventListener('keydown', function (e) {
+      var it = items(), i = it.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown') { e.preventDefault(); it[(i + 1) % it.length].focus(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); it[(i - 1 + it.length) % it.length].focus(); }
+      else if (e.key === 'Home') { e.preventDefault(); it[0].focus(); }
+      else if (e.key === 'End') { e.preventDefault(); it[it.length - 1].focus(); }
+      else if (e.key === 'Tab') close(false);
+    });
+    document.addEventListener('click', function (e) { if (isOpen() && !wrap.contains(e.target)) close(false); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && isOpen()) { e.preventDefault(); close(true); } });
+  }
+
   function mount(opts) {
     var root = document.getElementById('root');
     var qc = qs('company'); if (qc && can.view(qc)) store.set('company', qc); /* e.g. admin overview links straight into one company */
@@ -735,6 +872,7 @@
     document.title = (opts.title || '') + ' | Deltablock';
     var ok = !opts.roles || opts.roles.indexOf(ctx.role) >= 0;
     root.innerHTML = shell(ctx, opts);
+    wireProfileMenu();
     var main = document.getElementById('main'), overlays = document.getElementById('overlays');
 
     function paint() {
@@ -771,6 +909,7 @@
   window.App = { D: D, store: store, ROLES: ROLES, NAV: NAV, session: session, login: login, setSession: setSession, defaultSession: defaultSession,
     esc: esc, num: num, badge: badge, chips: chips, logo: logo, today: today, addDays: addDays, token: token, absUrl: absUrl, qs: qs, typeLabel: typeLabel, roleName: roleName, cur: cur, money: money, fmtDay: fmtDay, span: span, monthsBack: monthsBack, dataBar: dataBar, targetStatus: targetStatus, targetBadge: targetBadge, ticketStatus: ticketStatus, SUB_STATUS: SUB_STATUS,
     updateCompanyAdmin: updateCompanyAdmin, docs: docs, docsFor: docsFor, reportsFor: reportsFor, publishDoc: publishDoc, unpublishDoc: unpublishDoc, DOC_LIMIT: DOC_LIMIT,
+    median: median, dailyModel: dailyModel, windowOf: windowOf, medianOf: medianOf, medianSpread: medianSpread, medianVolume: medianVolume, PERIOD_DAYS: PERIOD_DAYS, timeInMarket: timeInMarket, peerView: peerView, feedHealth: feedHealth, marketDepth: marketDepth, accountMenu: accountMenu, ACCOUNT_MENU: ACCOUNT_MENU,
     daysUntil: daysUntil, pending: pending, rng: rng, MEASURES: MEASURES, position: position, spark: spark, fmtM: fmtM, seedOf: seedOf, series: series, fmtDate: fmtDate, addIso: addIso, copy: copy, toast: toast, openModal: openModal, closeModals: closeModals, mount: mount,
     people: people, savePeople: savePeople, links: links, saveLinks: function (l) { store.set('links', l); },
     can: can, me: me, resolve: resolve, personByEmail: personByEmail, loginEmail: loginEmail, switchCompany: switchCompany, EMAIL_RE: EMAIL_RE, lc: lc,

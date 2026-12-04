@@ -40,11 +40,17 @@ window.DBT_DATA = (function () {
     }
   };
 
-  /* Anonymised peer groups. Order of measures: volume, spread (bps), time in market (%), turnover (%). */
+  /* Anonymised peer groups. Order of measures: volume, spread (bps), time in market (%), turnover (%).
+     median / lo / hi / range are the original sample figures: volume there is a 30-day total, spread is the peers' own median spread.
+     daily = illustrative peer figures for MEDIAN DAILY VOLUME (shares per day), so a company's median daily volume is compared with peers in the same unit.
+     They keep the same relative positions as the original sample (about the 30-day figure divided by 30). */
   var PEER_GROUPS = [
-    { id: 'ind', name: 'European industrials', n: 8, median: [162400, 18.6, 82.4, 0.72], range: ['92k \u2013 281k', '11.4 \u2013 31.2', '61% \u2013 98%', '0.31% \u2013 1.4%'], lo: [92000, 11.4, 61, 0.31], hi: [281000, 31.2, 98, 1.4] },
-    { id: 'cap', name: 'Companies with similar market cap', n: 12, median: [148000, 16.9, 86.1, 0.66], range: ['70k \u2013 240k', '10.2 \u2013 26.8', '66% \u2013 99%', '0.28% \u2013 1.2%'], lo: [70000, 10.2, 66, 0.28], hi: [240000, 26.8, 99, 1.2] },
-    { id: 'all', name: 'All listed peers', n: 46, median: [121500, 21.3, 78.9, 0.58], range: ['18k \u2013 410k', '8.9 \u2013 44.0', '42% \u2013 99%', '0.09% \u2013 1.9%'], lo: [18000, 8.9, 42, 0.09], hi: [410000, 44.0, 99, 1.9] }
+    { id: 'ind', name: 'European industrials', n: 8, median: [162400, 18.6, 82.4, 0.72], range: ['92k \u2013 281k', '11.4 \u2013 31.2', '61% \u2013 98%', '0.31% \u2013 1.4%'], lo: [92000, 11.4, 61, 0.31], hi: [281000, 31.2, 98, 1.4],
+      daily: { median: 5400, lo: 3100, hi: 9400, range: '3.1k \u2013 9.4k' } },
+    { id: 'cap', name: 'Companies with similar market cap', n: 12, median: [148000, 16.9, 86.1, 0.66], range: ['70k \u2013 240k', '10.2 \u2013 26.8', '66% \u2013 99%', '0.28% \u2013 1.2%'], lo: [70000, 10.2, 66, 0.28], hi: [240000, 26.8, 99, 1.2],
+      daily: { median: 4900, lo: 2300, hi: 8000, range: '2.3k \u2013 8.0k' } },
+    { id: 'all', name: 'All listed peers', n: 46, median: [121500, 21.3, 78.9, 0.58], range: ['18k \u2013 410k', '8.9 \u2013 44.0', '42% \u2013 99%', '0.09% \u2013 1.9%'], lo: [18000, 8.9, 42, 0.09], hi: [410000, 44.0, 99, 1.9],
+      daily: { median: 4050, lo: 600, hi: 13700, range: '0.6k \u2013 13.7k' } }
   ];
 
   /* Contract items per company (no contract document is stored or shown: it contains sensitive terms).
@@ -61,11 +67,12 @@ window.DBT_DATA = (function () {
 
   /* Market activity sample figures that sit next to KPI (volumes and shares come from KPI so Overview and Market activity agree).
      marketTrades30 = all trades in the market in the last 30 days; Deltablock's own trade count is COMPANIES[].trades30.
-     buyPct = share of Deltablock trades (and volume) on the buy side in the last 30 days. */
+     buyPct = share of Deltablock trades (and volume) on the buy side in the last 30 days.
+     depth = ILLUSTRATIVE shares available to buy (buy) and sell (sell) close to the current price. Not live order-book data; total depth = buy + sell. */
   var MARKET = {
-    c1: { marketTrades30: 44300, buyPct: 52.0 },
-    c2: { marketTrades30: 52100, buyPct: 48.5 },
-    elite: { marketTrades30: 21400, buyPct: 50.5 }
+    c1: { marketTrades30: 44300, buyPct: 52.0, depth: { buy: 19400, sell: 17900 } },
+    c2: { marketTrades30: 52100, buyPct: 48.5, depth: { buy: 20800, sell: 23100 } },
+    elite: { marketTrades30: 21400, buyPct: 50.5, depth: { buy: 8700, sell: 7900 } }
   };
 
   var REPORTS = [
@@ -121,7 +128,7 @@ window.DBT_DATA = (function () {
       { from: 'support', name: 'Mara · Deltablock support', at: '21 Oct · 14:10', text: 'The delay comes from the Euronext delivery. It is catching up. Could you tell us if you still see gaps after 18:00 UTC?' } ] },
     { id: 'DB-0982', subject: 'Invoice DB-2026-007', company: 'c1', by: 'Aisha Khan', status: 'done', created: '15 Sep 2026', updated: '18 Sep 2026', messages: [
       { from: 'client', name: 'Aisha Khan', at: '15 Sep · 09:15', text: 'Please resend invoice DB-2026-007, it did not reach our accounting inbox.' },
-      { from: 'support', name: 'Mara · Deltablock support', at: '18 Sep · 10:20', text: 'Resent to accounting@company1.example. You can also download it under Statements.' } ] }
+      { from: 'support', name: 'Mara · Deltablock support', at: '18 Sep · 10:20', text: 'Resent to accounting@company1.example. You can also download it under Statements & Subscription.' } ] }
   ];
 
   var ACCESS_LOG = [

@@ -10,6 +10,8 @@
   function syncControls() {
     var dark = isDark();
     document.querySelectorAll('[data-theme-toggle]').forEach(function (button) {
+      /* A switch inside the profile menu keeps its visible label ("Dark mode") and reports its state with aria-checked. */
+      if (button.hasAttribute('data-theme-switch')) { button.setAttribute('aria-checked', String(dark)); return; }
       button.setAttribute('aria-pressed', String(dark));
       button.setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
       button.setAttribute('title', dark ? 'Switch to light mode' : 'Switch to dark mode');
